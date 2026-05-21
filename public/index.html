@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Account Control Center</title>
+<style>
+  :root {
+    --bg: #0f1116; --panel: #181b22; --panel2: #1f232c; --border: #2a2f3a;
+    --text: #e6e8ec; --muted: #8b94a3; --accent: #5b8cff; --accent2: #3d6fe0;
+    --green: #2ecc71; --yellow: #f1c40f; --orange: #e67e22; --red: #e74c3c;
+    --purple: #9b59b6; --cyan: #1abc9c;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: var(--bg); color: var(--text); font-size: 14px; }
+  header { padding: 16px 24px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  h1 { font-size: 18px; margin: 0; font-weight: 600; }
+  .stats { display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto; }
+  .stat { background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+    padding: 6px 12px; font-size: 12px; color: var(--muted); }
+  .stat b { color: var(--text); font-size: 14px; }
+  .toolbar { padding: 12px 24px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+    border-bottom: 1px solid var(--border); }
+  select, input, textarea, button { font-family: inherit; font-size: 13px; }
+  select, input[type=text] { background: var(--panel2); border: 1px solid var(--border);
+    color: var(--text); border-radius: 6px; padding: 7px 10px; }
+  button { background: var(--accent2); color: #fff; border: none; border-radius: 6px;
+    padding: 8px 14px; cursor: pointer; font-weight: 500; }
+  button:hover { background: var(--accent); }
+  button.ghost { background: transparent; border: 1px solid var(--border); color: var(--muted); }
+  button.ghost:hover { color: var(--text); border-color: var(--accent); }
+  button.danger { background: transparent; border: 1px solid var(--border); color: var(--red); padding: 4px 8px; }
+  .wrap { padding: 0 24px 48px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); font-size: 13px;
+    white-space: nowrap; }
+  th { color: var(--muted); font-weight: 500; position: sticky; top: 0; background: var(--bg); }
+  tr:hover td { background: var(--panel); }
+  td.editable { cursor: text; }
+  td.editable:hover { background: var(--panel2); }
+  .badge { display: inline-block; padding: 3px 9px; border-radius: 20px; font-size: 11px; font-weight: 600; }
+  .pf { font-size: 11px; color: var(--muted); }
+  .row-actions { display: flex; gap: 6px; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+  dialog { background: var(--panel); color: var(--text); border: 1px solid var(--border);
+    border-radius: 12px; padding: 0; width: min(560px, 92vw); }
+  dialog::backdrop { background: rgba(0,0,0,.6); }
+  .dlg-head { padding: 16px 20px; border-bottom: 1px solid var(--border); font-weight: 600; }
+  .dlg-body { padding: 20px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .dlg-body label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+  .dlg-body label.full { grid-column: 1 / -1; }
+  .dlg-body input, .dlg-body select, .dlg-body textarea { background: var(--panel2);
+    border: 1px solid var(--border); color: var(--text); border-radius: 6px; padding: 8px; width: 100%; }
+  .dlg-foot { padding: 14px 20px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 8px; }
+  textarea { resize: vertical; min-height: 90px; }
+  .empty { text-align: center; color: var(--muted); padding: 60px 0; }
+  .hint { color: var(--muted); font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🎛️ Account Control Center</h1>
+  <div class="stats" id="stats"></div>
+</header>
+
+<div class="toolbar">
+  <select id="filterStatus"><option value="">Tous les statuts</option></select>
+  <select id="filterPlatform">
+    <option value="">Toutes plateformes</option>
+    <option value="instagram">Instagram</option>
+    <option value="tiktok">TikTok</option>
+  </select>
+  <input type="text" id="search" placeholder="Rechercher (email, username...)" style="min-width:220px" />
+  <div style="margin-left:auto; display:flex; gap:8px;">
+    <button class="ghost" id="btnImport">Import CSV</button>
+    <button id="btnAdd">+ Nouveau compte</button>
+  </div>
+</div>
+
+<div class="wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>#</th><th>Plat.</th><th>Email</th><th>Password</th><th>Username</th>
+        <th>Proxy (sticky)</th><th>Né le</th><th>Dolphin</th><th>GeeLark</th>
+        <th>Statut</th><th>WU</th><th>VA</th><th></th>
+      </tr>
+    </thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <div class="empty" id="empty" style="display:none">Aucun compte. Clique sur « + Nouveau compte » ou « Import CSV ».</div>
+</div>
+
+<!-- Add / edit dialog -->
+<dialog id="dlg">
+  <form method="dialog" id="dlgForm">
+    <div class="dlg-head" id="dlgTitle">Nouveau compte</div>
+    <div class="dlg-body">
+      <label>Plateforme
+        <select name="platform"><option value="instagram">Instagram</option><option value="tiktok">TikTok</option></select>
+      </label>
+      <label>Statut <select name="status"></select></label>
+      <label class="full">Email <input name="email" autocomplete="off" /></label>
+      <label>Password <input name="password" autocomplete="off" /></label>
+      <label>Username <input name="username" autocomplete="off" /></label>
+      <label class="full">Proxy session (sticky) <input name="proxy_session" class="mono" placeholder="user-session_1:pass@proxeasy.tech:9820" /></label>
+      <label>Date de naissance <input name="birthdate" placeholder="JJ/MM/AAAA" /></label>
+      <label>Nom complet <input name="full_name" /></label>
+      <label>Dolphin profile ID <input name="dolphin_profile_id" /></label>
+      <label>GeeLark profile ID <input name="geelark_profile_id" /></label>
+      <label>Warmup day <input name="warmup_day" type="text" inputmode="numeric" value="0" /></label>
+      <label>Assigné à (VA) <input name="assigned_to" /></label>
+      <label class="full">Notes <textarea name="notes"></textarea></label>
+    </div>
+    <div class="dlg-foot">
+      <button type="button" class="ghost" id="dlgCancel">Annuler</button>
+      <button value="save">Enregistrer</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Bulk import dialog -->
+<dialog id="dlgImport">
+  <form method="dialog">
+    <div class="dlg-head">Import CSV / collage</div>
+    <div class="dlg-body" style="grid-template-columns:1fr">
+      <p class="hint">Une ligne par compte. Colonnes (séparées par virgule ou tab) :<br>
+        <span class="mono">platform,email,password,username,proxy_session,birthdate,full_name</span><br>
+        La 1re ligne peut être un en-tête (détecté automatiquement).</p>
+      <textarea id="csvInput" style="min-height:180px" class="mono" placeholder="instagram,ig1@dom.com,Pass123!,sophie_pr,user-session_1:pass@proxeasy.tech:9820,12/03/1998,Sophie Martin"></textarea>
+    </div>
+    <div class="dlg-foot">
+      <button type="button" class="ghost" id="impCancel">Annuler</button>
+      <button type="button" id="impGo">Importer</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+const STATUS_COLORS = {
+  new: '#8b94a3', created: '#1abc9c', to_migrate: '#f1c40f', migrated: '#5b8cff',
+  warming: '#e67e22', active: '#2ecc71', banned: '#e74c3c',
+};
+let TOKEN = localStorage.getItem('dash_token') || '';
+let STATUSES = [];
+let ALL = [];
+
+function headers() {
+  const h = { 'Content-Type': 'application/json' };
+  if (TOKEN) h['x-access-token'] = TOKEN;
+  return h;
+}
+
+async function api(path, opts = {}) {
+  const res = await fetch('/api' + path, { ...opts, headers: headers() });
+  if (res.status === 401) {
+    const t = prompt('Token d\'accès :');
+    if (t) { TOKEN = t; localStorage.setItem('dash_token', t); return api(path, opts); }
+    throw new Error('Unauthorized');
+  }
+  return res.json();
+}
+
+async function load() {
+  const stats = await api('/stats');
+  STATUSES = stats.statuses;
+  // populate selects once
+  const fs = document.getElementById('filterStatus');
+  if (fs.options.length <= 1) {
+    STATUSES.forEach(s => fs.add(new Option(s, s)));
+    const ds = document.querySelector('#dlgForm select[name=status]');
+    STATUSES.forEach(s => ds.add(new Option(s, s)));
+  }
+  renderStats(stats);
+  ALL = await api('/accounts');
+  render();
+}
+
+function renderStats(stats) {
+  const total = stats.byStatus.reduce((a, b) => a + b.n, 0);
+  const map = Object.fromEntries(stats.byStatus.map(s => [s.status, s.n]));
+  let html = `<div class="stat"><b>${total}</b> total</div>`;
+  for (const s of STATUSES) {
+    if (!map[s]) continue;
+    html += `<div class="stat" style="border-color:${STATUS_COLORS[s]}44"><b style="color:${STATUS_COLORS[s]}">${map[s]}</b> ${s}</div>`;
+  }
+  document.getElementById('stats').innerHTML = html;
+}
+
+function badge(status) {
+  const c = STATUS_COLORS[status] || '#8b94a3';
+  return `<span class="badge" style="background:${c}22;color:${c}">${status}</span>`;
+}
+
+function render() {
+  const fStatus = document.getElementById('filterStatus').value;
+  const fPlatform = document.getElementById('filterPlatform').value;
+  const q = document.getElementById('search').value.toLowerCase();
+  const rows = ALL.filter(a =>
+    (!fStatus || a.status === fStatus) &&
+    (!fPlatform || a.platform === fPlatform) &&
+    (!q || [a.email, a.username, a.full_name, a.notes].some(v => (v || '').toLowerCase().includes(q)))
+  );
+  document.getElementById('empty').style.display = rows.length ? 'none' : 'block';
+  const next = (s) => { const i = STATUSES.indexOf(s); return i >= 0 && i < STATUSES.length - 1 ? STATUSES[i + 1] : null; };
+  document.getElementById('rows').innerHTML = rows.map(a => {
+    const n = next(a.status);
+    return `<tr data-id="${a.id}">
+      <td>${a.id}</td>
+      <td class="pf">${a.platform === 'tiktok' ? '🎵 TT' : '📷 IG'}</td>
+      <td class="editable" data-f="email">${a.email || ''}</td>
+      <td class="editable mono" data-f="password">${a.password || ''}</td>
+      <td class="editable" data-f="username">${a.username || ''}</td>
+      <td class="editable mono" data-f="proxy_session" style="max-width:220px;overflow:hidden;text-overflow:ellipsis">${a.proxy_session || ''}</td>
+      <td class="editable" data-f="birthdate">${a.birthdate || ''}</td>
+      <td class="editable" data-f="dolphin_profile_id">${a.dolphin_profile_id || '—'}</td>
+      <td class="editable" data-f="geelark_profile_id">${a.geelark_profile_id || '—'}</td>
+      <td>${badge(a.status)}</td>
+      <td class="editable" data-f="warmup_day">${a.warmup_day || 0}</td>
+      <td class="editable" data-f="assigned_to">${a.assigned_to || '—'}</td>
+      <td class="row-actions">
+        ${n ? `<button class="ghost" data-advance="${n}" title="Passer à ${n}">→ ${n}</button>` : ''}
+        <button class="ghost" data-edit>✎</button>
+        <button class="danger" data-del>✕</button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+// Inline edit on double click of an editable cell
+document.getElementById('rows').addEventListener('dblclick', async (e) => {
+  const td = e.target.closest('td.editable');
+  if (!td) return;
+  const id = td.closest('tr').dataset.id;
+  const field = td.dataset.f;
+  const current = td.textContent === '—' ? '' : td.textContent;
+  const val = prompt(field + ' :', current);
+  if (val === null) return;
+  await api('/accounts/' + id, { method: 'PATCH', body: JSON.stringify({ [field]: val }) });
+  load();
+});
+
+// Row action buttons
+document.getElementById('rows').addEventListener('click', async (e) => {
+  const tr = e.target.closest('tr'); if (!tr) return;
+  const id = tr.dataset.id;
+  if (e.target.dataset.advance) {
+    await api('/accounts/' + id, { method: 'PATCH', body: JSON.stringify({ status: e.target.dataset.advance }) });
+    load();
+  } else if (e.target.hasAttribute('data-del')) {
+    if (confirm('Supprimer ce compte ?')) { await api('/accounts/' + id, { method: 'DELETE' }); load(); }
+  } else if (e.target.hasAttribute('data-edit')) {
+    openDialog(ALL.find(a => a.id == id));
+  }
+});
+
+// Add / edit dialog
+const dlg = document.getElementById('dlg');
+const dlgForm = document.getElementById('dlgForm');
+let editingId = null;
+function openDialog(acc) {
+  editingId = acc ? acc.id : null;
+  document.getElementById('dlgTitle').textContent = acc ? 'Modifier compte #' + acc.id : 'Nouveau compte';
+  dlgForm.reset();
+  if (acc) for (const k of Object.keys(acc)) { if (dlgForm.elements[k]) dlgForm.elements[k].value = acc[k] ?? ''; }
+  dlg.showModal();
+}
+document.getElementById('btnAdd').onclick = () => openDialog(null);
+document.getElementById('dlgCancel').onclick = () => dlg.close();
+dlgForm.addEventListener('submit', async (e) => {
+  if (e.submitter && e.submitter.value !== 'save') return;
+  const data = Object.fromEntries(new FormData(dlgForm).entries());
+  if (editingId) await api('/accounts/' + editingId, { method: 'PATCH', body: JSON.stringify(data) });
+  else await api('/accounts', { method: 'POST', body: JSON.stringify(data) });
+  load();
+});
+
+// Bulk import
+const dlgImport = document.getElementById('dlgImport');
+document.getElementById('btnImport').onclick = () => dlgImport.showModal();
+document.getElementById('impCancel').onclick = () => dlgImport.close();
+document.getElementById('impGo').onclick = async () => {
+  const text = document.getElementById('csvInput').value.trim();
+  if (!text) return;
+  const cols = ['platform', 'email', 'password', 'username', 'proxy_session', 'birthdate', 'full_name'];
+  let lines = text.split('\n').map(l => l.trim()).filter(Boolean);
+  if (lines[0] && /platform|email/i.test(lines[0]) && lines[0].split(/[,\t]/).length > 1) lines = lines.slice(1);
+  const accounts = lines.map(line => {
+    const parts = line.split(/[,\t]/).map(p => p.trim());
+    const obj = {};
+    cols.forEach((c, i) => { if (parts[i]) obj[c] = parts[i]; });
+    if (!obj.platform) obj.platform = 'instagram';
+    return obj;
+  });
+  const r = await api('/accounts/bulk', { method: 'POST', body: JSON.stringify({ accounts }) });
+  dlgImport.close();
+  document.getElementById('csvInput').value = '';
+  alert(r.inserted + ' compte(s) importé(s).');
+  load();
+};
+
+['filterStatus', 'filterPlatform'].forEach(id => document.getElementById(id).addEventListener('change', render));
+document.getElementById('search').addEventListener('input', render);
+
+load();
+</script>
+</body>
+</html>

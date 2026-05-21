@@ -5,12 +5,17 @@ import bodyParser from 'body-parser';
 import sqlite3 from 'sqlite3';
 import { open } from 'sqlite';
 import { TelegramClient } from 'telegram';
-import { Api } from 'telegram/tl';
-import { StringSession } from 'telegram/sessions';
+import { Api } from 'telegram/tl/index.js';
+import { StringSession } from 'telegram/sessions/index.js';
+import accountsRouter from './accounts.mjs';
 
 const app = express();
 app.use(cors());
 app.use(bodyParser.json());
+
+// Account-management dashboard (static UI + REST API).
+app.use(express.static('public'));
+app.use('/api', accountsRouter);
 
 const apiId = Number(process.env.TG_API_ID);
 const apiHash = process.env.TG_API_HASH;
